@@ -1,34 +1,19 @@
-const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
 const ADMIN_TOKEN_SECRET =
   process.env.ADMIN_TOKEN_SECRET || "change-this-admin-token-secret";
 
 const verifyAdminToken = (token = "") => {
   try {
-    const [encodedPayload, signature] = token.split(".");
+    const decoded = jwt.verify(token, ADMIN_TOKEN_SECRET);
 
-    if (!encodedPayload || !signature) {
-      return false;
+    if (!decoded || decoded.role !== "admin") {
+      return null;
     }
 
-    const expected = crypto
-      .createHmac("sha256", ADMIN_TOKEN_SECRET)
-      .update(encodedPayload)
-      .digest("hex");
-
-    const signatureBuffer = Buffer.from(signature, "utf8");
-    const expectedBuffer = Buffer.from(expected, "utf8");
-
-    if (signatureBuffer.length !== expectedBuffer.length) {
-      return false;
-    }
-
-    return (
-      crypto.timingSafeEqual(signatureBuffer, expectedBuffer) &&
-      Boolean(encodedPayload)
-    );
+    return decoded;
   } catch (error) {
-    return false;
+    return null;
   }
 };
 
@@ -36,7 +21,9 @@ const adminAuthMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.replace(/^Bearer\s+/i, "");
 
-  if (!token || !verifyAdminToken(token)) {
+  const decoded = token ? verifyAdminToken(token) : null;
+
+  if (!decoded) {
     return res.status(401).json({
       success: false,
       message: "Unauthorized. Invalid or missing admin token.",
@@ -44,6 +31,7 @@ const adminAuthMiddleware = (req, res, next) => {
   }
 
   req.adminToken = token;
+  req.admin = decoded;
   next();
 };
 

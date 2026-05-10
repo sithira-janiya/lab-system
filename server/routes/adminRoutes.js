@@ -1,28 +1,12 @@
 const express = require("express");
 const router = express.Router();
-const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
 
-const createAdminToken = (username) => {
-  const ADMIN_TOKEN_SECRET =
-    process.env.ADMIN_TOKEN_SECRET || "change-this-admin-token-secret";
-
-  const payload = JSON.stringify({
-    username,
-    ts: Date.now(),
-    nonce: crypto.randomBytes(8).toString("hex"),
-  });
-
-  const encodedPayload = Buffer.from(payload).toString("base64url");
-  const signature = crypto
-    .createHmac("sha256", ADMIN_TOKEN_SECRET)
-    .update(encodedPayload)
-    .digest("hex");
-
-  return `${encodedPayload}.${signature}`;
-};
+const ADMIN_TOKEN_SECRET =
+  process.env.ADMIN_TOKEN_SECRET || "change-this-admin-token-secret";
 
 const safeCompare = (left, right) => {
   const leftBuffer = Buffer.from(String(left));
@@ -48,7 +32,9 @@ router.post("/login", (req, res) => {
       .json({ success: false, message: "Invalid admin credentials." });
   }
 
-  const token = createAdminToken(username);
+  const token = jwt.sign({ username, role: "admin" }, ADMIN_TOKEN_SECRET, {
+    expiresIn: "30d",
+  });
   return res.json({ success: true, token, message: "Admin login successful." });
 });
 
