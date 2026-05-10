@@ -1,87 +1,30 @@
 # Lab Management System
 
-A full-stack laboratory management system built with React, Express, and MongoDB. The project is organized around role-based access for guests, patients, and administrators.
+A beginner-friendly full-stack laboratory management system for small Sri Lankan medical labs. The app uses React, Node.js, Express, MongoDB, Swagger UI, LKR pricing, and separate JWT flows for patients and admins.
 
-## Highlights
+## What It Does
 
-- Guest users can browse the test catalog without logging in.
-- Patients can register, log in, and manage their profile.
-- Bookings require an authenticated patient profile.
-- Admins can manage tests and review bookings with filters and pagination.
-- The API is documented with Swagger UI.
-- Prices are shown in LKR across the application.
-- A payment gateway screen completes bookings after checkout.
-- Shared navigation buttons are available across all interfaces.
+- Guests can browse the lab test catalog.
+- Patients can register, log in, update their profile, book tests, and complete payment.
+- Admins can log in separately, manage tests, and review bookings with filters and pagination.
+- The backend exposes a Swagger UI API reference at `/api/docs`.
 
-## Architecture
-
-### Frontend
-
-- `src/App.js` acts as the composition root.
-- UI is split into landing, login, registration, and profile components.
-- Session state is stored in `localStorage` for patient and admin roles.
-
-### Backend
-
-- `server/index.js` hosts the Express app and public endpoints.
-- `server/routes/adminRoutes.js` handles admin authentication.
-- `server/routes/patientRoutes.js` handles patient registration, login, and profile access.
-- `server/middleware/adminAuth.js` and `server/middleware/patientAuth.js` enforce protected access.
-- `server/docs/openapi.js` defines the OpenAPI specification.
-
-### Payments
-
-- Booking creation routes the patient into an in-app payment screen.
-- The payment endpoint confirms bookings and records payment method and reference.
-
-### Documentation
-
-- `docs/architecture.md` explains the system boundaries and request flow.
-- `/api/docs` serves the interactive Swagger UI.
-
-## API Overview
-
-### Public
-
-- `GET /api/health`
-- `GET /api/tests`
-
-### Patient
-
-- `POST /api/patient/register`
-- `POST /api/patient/login`
-- `GET /api/patient/profile`
-- `PUT /api/patient/profile`
-- `POST /api/bookings` _(requires patient token)_
-- `POST /api/bookings/:id/payment` _(requires patient token)_
-
-### Admin
-
-- `POST /api/admin/login`
-- `GET /api/bookings`
-- `PATCH /api/bookings/:id/status`
-- `POST /api/tests`
-- `PUT /api/tests/:id`
-- `DELETE /api/tests/:id`
-
-## Run Locally
+## Quick Start
 
 ```bash
 npm install
 npm run dev
 ```
 
-Frontend: `http://localhost:3000`
+Frontend: the client starts on the first available port, usually `http://localhost:3000`.
 
 Backend: `http://localhost:5000`
-
-If port `3000` is already in use, the frontend automatically switches to the next free port and prints the URL in the terminal.
 
 Swagger UI: `http://localhost:5000/api/docs`
 
 ## Environment Variables
 
-Create a `.env` file from `.env.example` and configure:
+Create a `.env` file with:
 
 ```env
 PORT=5000
@@ -94,37 +37,27 @@ PATIENT_TOKEN_SECRET=change-this-patient-token-secret
 
 ## Validation Rules
 
-- Phone number must contain 10 to 12 digits with an optional `+` prefix.
-- Preferred booking date must be today or a future date.
-- Test names must contain at least 2 characters.
+- Phone numbers must contain 10 to 12 digits with an optional `+` prefix.
+- Booking dates must be today or later.
+- Test names must be at least 2 characters.
 - Test prices must be greater than 0.
 - Patient passwords must be at least 6 characters.
-- Prices are displayed and paid in LKR.
+- All prices are displayed in LKR.
 
-## Project Structure
+## Key Files
 
-```text
-src/
-  components/
-    LandingPage.js
-    LoginPage.js
-    RegisterPage.js
-    PatientProfile.js
-server/
-  config/
-  docs/
-  middleware/
-  models/
-  routes/
-docs/
-  architecture.md
-tasks/
-  tasks.md
-```
+- [ARCHITECTURE.md](ARCHITECTURE.md)
+- [API_REFERENCE.md](API_REFERENCE.md)
+- [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)
+- [SETUP.md](SETUP.md)
+- [WORKFLOW.md](WORKFLOW.md)
+- [FUTURE_IMPROVEMENTS.md](FUTURE_IMPROVEMENTS.md)
+- [FRONTEND_PLAN.md](FRONTEND_PLAN.md)
+- [TASKS.md](TASKS.md)
 
 ## Notes
 
-- The app uses MongoDB when available and falls back to in-memory storage for local development.
-- Admin and patient authentication are intentionally separated.
-- Booking is restricted to logged-in patients to keep the workflow consistent and secure.
-- Patient checkout is handled through the in-app payment gateway and updates booking status to confirmed.
+- The app falls back to in-memory storage when MongoDB is unavailable.
+- Patient and admin authentication are separated.
+- Booking is restricted to authenticated patients.
+- Patient payment confirmation updates the booking to confirmed.
