@@ -38,7 +38,7 @@ module.exports = {
       adminBearerAuth: {
         type: "http",
         scheme: "bearer",
-        bearerFormat: "HMAC token",
+        bearerFormat: "JWT",
       },
     },
     schemas: {
