@@ -118,6 +118,11 @@ function App() {
 
   const formatLkr = (value) => lkrFormatter.format(Number(value) || 0);
 
+  const isValidTestPrice = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0;
+  };
+
   const authHeaders = useCallback(() => {
     const headers = {};
     if (isAdminAuthenticated) {
@@ -342,7 +347,7 @@ function App() {
       localStorage.setItem("lab_patient_phone", updatedProfile.phone);
     }
 
-    if (updatedProfile.phone) {
+    if (updatedProfile.name) {
       setPendingPayment((previous) =>
         previous
           ? {
@@ -392,8 +397,13 @@ function App() {
 
   // ==================== Test Management ====================
   const handleAddTest = async () => {
-    if (!testForm.name.trim() || !testForm.price) {
-      showStatus("error", "Please fill all required fields");
+    if (testForm.name.trim().length < 2) {
+      showStatus("error", "Test name must contain at least 2 characters.");
+      return;
+    }
+
+    if (!isValidTestPrice(testForm.price)) {
+      showStatus("error", "Test price must be greater than 0.");
       return;
     }
 
@@ -433,8 +443,13 @@ function App() {
   const handleUpdateTest = async () => {
     if (!editingTestId) return;
 
-    if (!testForm.name.trim() || !testForm.price) {
-      showStatus("error", "Please fill all required fields");
+    if (testForm.name.trim().length < 2) {
+      showStatus("error", "Test name must contain at least 2 characters.");
+      return;
+    }
+
+    if (!isValidTestPrice(testForm.price)) {
+      showStatus("error", "Test price must be greater than 0.");
       return;
     }
 
@@ -998,6 +1013,7 @@ function App() {
                 <input
                   id="testPrice"
                   type="number"
+                  min="1"
                   value={testForm.price}
                   onChange={(e) =>
                     setTestForm({ ...testForm, price: e.target.value })

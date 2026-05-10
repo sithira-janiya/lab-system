@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import App from "./App";
 
-test("renders booking heading", async () => {
+test("renders the landing page", async () => {
   global.fetch = jest.fn(() =>
     Promise.resolve({
       ok: true,
@@ -10,6 +10,5 @@ test("renders booking heading", async () => {
   );
 
   render(<App />);
-  const heading = await screen.findByText(/book lab tests fast/i);
-  expect(heading).toBeInTheDocument();
+  expect(await screen.findByText(/lab management system/i)).toBeInTheDocument();
 });
