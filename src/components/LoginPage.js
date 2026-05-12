@@ -3,12 +3,33 @@ import { useState } from "react";
 export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const validateForm = () => {
+    const nextErrors = { email: "", password: "" };
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.email = "Enter a valid email address.";
+    }
+
+    if (password.length < 6) {
+      nextErrors.password = "Password should be at least 6 characters.";
+    }
+
+    setFieldErrors(nextErrors);
+    return !nextErrors.email && !nextErrors.password;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!validateForm()) {
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -28,6 +49,7 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
       localStorage.setItem("lab_patient_token", data.token);
       localStorage.setItem("lab_patient_id", data.patient.id);
       localStorage.setItem("lab_patient_name", data.patient.name);
+      localStorage.setItem("lab_patient_email", data.patient.email || "");
       localStorage.setItem("lab_patient_phone", data.patient.phone || "");
 
       onLoginSuccess({
@@ -57,11 +79,22 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
                 id="email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) {
+                    setFieldErrors((previous) => ({
+                      ...previous,
+                      email: "",
+                    }));
+                  }
+                }}
                 placeholder="your@email.com"
                 required
                 disabled={loading}
               />
+              {fieldErrors.email && (
+                <p className="field-hint error-text">{fieldErrors.email}</p>
+              )}
             </div>
 
             <div className="form-group">
@@ -70,11 +103,22 @@ export default function LoginPage({ onLoginSuccess, onSwitchToRegister }) {
                 id="password"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((previous) => ({
+                      ...previous,
+                      password: "",
+                    }));
+                  }
+                }}
                 placeholder="Enter your password"
                 required
                 disabled={loading}
               />
+              {fieldErrors.password && (
+                <p className="field-hint error-text">{fieldErrors.password}</p>
+              )}
             </div>
 
             <button
