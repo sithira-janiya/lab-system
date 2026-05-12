@@ -9,6 +9,15 @@ A beginner-friendly full-stack laboratory management system for small Sri Lankan
 - Admins can log in separately, manage tests, and review bookings with filters and pagination.
 - The backend exposes a Swagger UI API reference at `/api/docs`.
 
+## Project Details
+
+- Built a role-based lab management system for guest, patient, and admin users.
+- Implemented backend services and RESTful APIs for authentication, bookings, tests, profiles, and payments.
+- Managed database operations for lab schedules, patient data, bookings, and test records with MongoDB and in-memory fallback support.
+- Designed the system architecture and API structure to stay scalable, with clear separation between routes, controllers, services, middleware, and models.
+- Prepared the application for Linux-based deployment and testing, including CentOS-friendly Node.js workflows.
+- Used Git-based version control practices for collaborative development and change tracking.
+
 ## Quick Start
 
 ```bash
