@@ -20,6 +20,7 @@ export default function PatientProfile({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({ name: "", phone: "" });
   const [profileData, setProfileData] = useState({
     name: patient?.name || "",
     email: patient?.email || "",
@@ -90,9 +91,35 @@ export default function PatientProfile({
       ...prev,
       [name]: value,
     }));
+
+    if (fieldErrors[name]) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        [name]: "",
+      }));
+    }
   };
 
   const handleSave = async () => {
+    const nextErrors = { name: "", phone: "" };
+    if (profileData.name.trim().length < 2) {
+      nextErrors.name = "Name must contain at least 2 characters.";
+    }
+
+    if (
+      profileData.phone &&
+      !/^\+?\d{10,12}$/.test(profileData.phone.replace(/[\s-]/g, ""))
+    ) {
+      nextErrors.phone =
+        "Phone must contain 10 to 12 digits (optional + prefix).";
+    }
+
+    setFieldErrors(nextErrors);
+    if (nextErrors.name || nextErrors.phone) {
+      setError("Please fix the highlighted fields.");
+      return;
+    }
+
     setError("");
     setSuccessMessage("");
     setSaving(true);
@@ -281,6 +308,9 @@ export default function PatientProfile({
                     onChange={handleChange}
                     disabled={saving}
                   />
+                  {fieldErrors.name && (
+                    <p className="field-hint error-text">{fieldErrors.name}</p>
+                  )}
                 </div>
                 <div className="form-group">
                   <label htmlFor="phone">Phone</label>
@@ -292,6 +322,9 @@ export default function PatientProfile({
                     onChange={handleChange}
                     disabled={saving}
                   />
+                  {fieldErrors.phone && (
+                    <p className="field-hint error-text">{fieldErrors.phone}</p>
+                  )}
                 </div>
               </div>
 
