@@ -62,14 +62,22 @@ function App() {
   // ==================== Data State ====================
   const [tests, setTests] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [patientBookings, setPatientBookings] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedTest, setSelectedTest] = useState(null);
   const [status, setStatus] = useState({ type: "idle", message: "" });
   const [loading, setLoading] = useState(false);
+  const [testsLoading, setTestsLoading] = useState(false);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [patientHistoryLoading, setPatientHistoryLoading] = useState(false);
   const [adminLoading, setAdminLoading] = useState(false);
 
   // ==================== Form State ====================
   const [booking, setBooking] = useState(initialBooking);
+  const [bookingFormErrors, setBookingFormErrors] = useState({
+    preferredDate: "",
+    phone: "",
+  });
   const [testForm, setTestForm] = useState(initialTestForm);
   const [editingTestId, setEditingTestId] = useState("");
   const [adminCredentials, setAdminCredentials] = useState(
@@ -87,10 +95,22 @@ function App() {
     total: 0,
     totalPages: 1,
   });
+  const [patientHistoryFilters, setPatientHistoryFilters] = useState({
+    status: "All",
+    dateFrom: "",
+    dateTo: "",
+  });
+  const [patientHistoryPagination, setPatientHistoryPagination] = useState({
+    page: 1,
+    limit: 5,
+    total: 0,
+    totalPages: 1,
+  });
 
   // ==================== Derived State ====================
   const isPatientAuthenticated = Boolean(patientToken);
   const isAdminAuthenticated = Boolean(adminToken);
+  const hasPatientPhone = Boolean(patientData.phone?.trim());
 
   // ==================== Utility Functions ====================
   const showStatus = useCallback(
@@ -122,6 +142,8 @@ function App() {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed > 0;
   };
+
+  const getEntityId = (item) => item?._id || item?.id || "";
 
   const authHeaders = useCallback(() => {
     const headers = {};
@@ -183,7 +205,7 @@ function App() {
   // ==================== Fetch Tests ====================
   const fetchTests = useCallback(async () => {
     try {
-      setLoading(true);
+      setTestsLoading(true);
       const url = new URL("http://localhost:5000/api/tests");
       if (search) {
         url.searchParams.append("search", search);
@@ -200,7 +222,7 @@ function App() {
     } catch (error) {
       showStatus("error", "Failed to fetch tests");
     } finally {
-      setLoading(false);
+      setTestsLoading(false);
     }
   }, [search, showStatus]);
 
@@ -209,7 +231,7 @@ function App() {
     if (!isAdminAuthenticated) return;
 
     try {
-      setLoading(true);
+      setBookingsLoading(true);
       const url = new URL("http://localhost:5000/api/bookings");
       url.searchParams.append("page", bookingPagination.page);
       url.searchParams.append("limit", bookingPagination.limit);
@@ -246,7 +268,7 @@ function App() {
     } catch (error) {
       showStatus("error", "Failed to fetch bookings");
     } finally {
-      setLoading(false);
+      setBookingsLoading(false);
     }
   }, [
     isAdminAuthenticated,
@@ -256,6 +278,56 @@ function App() {
     authHeaders,
     showStatus,
     handleAdminSessionExpired,
+  ]);
+
+  const fetchPatientBookings = useCallback(async () => {
+    if (!isPatientAuthenticated || !patientToken) return;
+
+    try {
+      setPatientHistoryLoading(true);
+      const url = new URL("http://localhost:5000/api/patient/bookings");
+      url.searchParams.append("page", patientHistoryPagination.page);
+      url.searchParams.append("limit", patientHistoryPagination.limit);
+
+      if (patientHistoryFilters.status !== "All") {
+        url.searchParams.append("status", patientHistoryFilters.status);
+      }
+
+      if (patientHistoryFilters.dateFrom) {
+        url.searchParams.append("dateFrom", patientHistoryFilters.dateFrom);
+      }
+
+      if (patientHistoryFilters.dateTo) {
+        url.searchParams.append("dateTo", patientHistoryFilters.dateTo);
+      }
+
+      const response = await fetch(url.toString(), {
+        headers: {
+          Authorization: `Bearer ${patientToken}`,
+        },
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setPatientBookings(data.data || []);
+        setPatientHistoryPagination((previous) => ({
+          ...previous,
+          total: data.pagination?.total || 0,
+          totalPages: data.pagination?.totalPages || 1,
+        }));
+      }
+    } catch (error) {
+      showStatus("error", "Failed to fetch booking history");
+    } finally {
+      setPatientHistoryLoading(false);
+    }
+  }, [
+    isPatientAuthenticated,
+    patientToken,
+    patientHistoryPagination.page,
+    patientHistoryPagination.limit,
+    patientHistoryFilters,
+    showStatus,
   ]);
 
   // ==================== Effect Hooks ====================
@@ -269,6 +341,12 @@ function App() {
     }
   }, [isAdminAuthenticated, fetchBookings]);
 
+  useEffect(() => {
+    if (isPatientAuthenticated && currentPage === "patient-portal") {
+      fetchPatientBookings();
+    }
+  }, [isPatientAuthenticated, currentPage, fetchPatientBookings]);
+
   // ==================== Navigation Functions ====================
   const handlePatientLogin = (response) => {
     setPatientToken(response.token);
@@ -280,6 +358,7 @@ function App() {
     });
     setShowPatientProfile(false);
     setCurrentPage("patient-portal");
+    localStorage.setItem("lab_patient_email", response.patient.email || "");
     showStatus("success", `Welcome back, ${response.patient.name}!`);
   };
 
@@ -287,6 +366,7 @@ function App() {
     setPatientToken("");
     setPatientData({ id: "", name: "", email: "", phone: "" });
     setPendingPayment(null);
+    setPatientBookings([]);
     setShowPatientProfile(false);
     localStorage.removeItem("lab_patient_token");
     localStorage.removeItem("lab_patient_id");
@@ -388,6 +468,7 @@ function App() {
       setPendingPayment(null);
       setBooking(initialBooking);
       setSelectedTest(null);
+      fetchPatientBookings();
       setCurrentPage("patient-portal");
       showStatus("success", "Payment completed and booking confirmed.");
     } catch (error) {
@@ -476,7 +557,9 @@ function App() {
       }
 
       if (data.success) {
-        setTests(tests.map((t) => (t._id === editingTestId ? data.data : t)));
+        setTests(
+          tests.map((t) => (getEntityId(t) === editingTestId ? data.data : t)),
+        );
         setTestForm(initialTestForm);
         setEditingTestId("");
         showStatus("success", "Test updated successfully");
@@ -510,7 +593,7 @@ function App() {
       }
 
       if (data.success) {
-        setTests(tests.filter((t) => t._id !== testId));
+        setTests(tests.filter((t) => getEntityId(t) !== testId));
         showStatus("success", "Test deleted successfully");
       } else {
         showStatus("error", data.message || "Failed to delete test");
@@ -523,6 +606,7 @@ function App() {
   // ==================== Booking Management ====================
   const handleCreateBooking = async (e) => {
     e.preventDefault();
+    setBookingFormErrors({ preferredDate: "", phone: "" });
 
     if (!isPatientAuthenticated) {
       showStatus(
@@ -537,12 +621,29 @@ function App() {
       return;
     }
 
+    if (!hasPatientPhone) {
+      setBookingFormErrors((previous) => ({
+        ...previous,
+        phone: "Please update your profile with a valid phone number.",
+      }));
+      showStatus("error", "Add a valid phone number in your profile first.");
+      return;
+    }
+
     if (!booking.preferredDate) {
+      setBookingFormErrors((previous) => ({
+        ...previous,
+        preferredDate: "Preferred date is required.",
+      }));
       showStatus("error", "Please fill all required fields");
       return;
     }
 
     if (!isValidPreferredDate(booking.preferredDate)) {
+      setBookingFormErrors((previous) => ({
+        ...previous,
+        preferredDate: "Choose today or a future date.",
+      }));
       showStatus("error", "Please select a valid future date");
       return;
     }
@@ -557,7 +658,9 @@ function App() {
           ...authHeaders(),
         },
         body: JSON.stringify({
-          testId: selectedTest._id,
+          patientName: patientData.name,
+          phone: patientData.phone,
+          testId: getEntityId(selectedTest),
           testName: selectedTest.name,
           preferredDate: booking.preferredDate,
           notes: booking.notes,
@@ -581,6 +684,7 @@ function App() {
           "success",
           `Booking created. Please complete payment for ${selectedTest.name}.`,
         );
+        fetchPatientBookings();
       } else {
         showStatus("error", data.message || "Failed to create booking");
       }
@@ -613,7 +717,9 @@ function App() {
       }
 
       if (data.success) {
-        setBookings(bookings.map((b) => (b._id === bookingId ? data.data : b)));
+        setBookings(
+          bookings.map((b) => (getEntityId(b) === bookingId ? data.data : b)),
+        );
         showStatus("success", "Booking status updated");
       } else {
         showStatus("error", data.message || "Failed to update booking");
@@ -726,27 +832,35 @@ function App() {
                   className="search-input"
                 />
 
-                {loading ? (
-                  <p>Loading tests...</p>
+                {testsLoading ? (
+                  <div className="tests-skeleton-grid">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                      <div key={index} className="skeleton-card" />
+                    ))}
+                  </div>
                 ) : (
                   <div className="tests-grid">
-                    {filteredTests.map((test) => (
-                      <div
-                        key={test._id}
-                        className={`test-card ${
-                          selectedTest?._id === test._id ? "selected" : ""
-                        }`}
-                        onClick={() => setSelectedTest(test)}
-                      >
-                        <h3>{test.name}</h3>
-                        <p className="category">{test.category}</p>
-                        <p className="description">{test.description}</p>
-                        <p className="price">{formatLkr(test.price)}</p>
-                        {selectedTest?._id === test._id && (
-                          <p className="selected-badge">✓ Selected</p>
-                        )}
-                      </div>
-                    ))}
+                    {filteredTests.map((test) =>
+                      (() => {
+                        const testId = getEntityId(test);
+                        const isSelected = getEntityId(selectedTest) === testId;
+                        return (
+                          <div
+                            key={testId}
+                            className={`test-card ${isSelected ? "selected" : ""}`}
+                            onClick={() => setSelectedTest(test)}
+                          >
+                            <h3>{test.name}</h3>
+                            <p className="category">{test.category}</p>
+                            <p className="description">{test.description}</p>
+                            <p className="price">{formatLkr(test.price)}</p>
+                            {isSelected && (
+                              <p className="selected-badge">✓ Selected</p>
+                            )}
+                          </div>
+                        );
+                      })(),
+                    )}
                   </div>
                 )}
               </div>
@@ -787,6 +901,11 @@ function App() {
                       readOnly
                       disabled
                     />
+                    {!hasPatientPhone && (
+                      <p className="field-hint error-text">
+                        Add your phone number in profile before booking.
+                      </p>
+                    )}
                   </div>
 
                   <div className="form-group">
@@ -803,6 +922,11 @@ function App() {
                       }
                       disabled={loading}
                     />
+                    {bookingFormErrors.preferredDate && (
+                      <p className="field-hint error-text">
+                        {bookingFormErrors.preferredDate}
+                      </p>
+                    )}
                   </div>
 
                   <div className="form-group">
@@ -822,11 +946,152 @@ function App() {
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={loading || !selectedTest}
+                    disabled={loading || !selectedTest || !hasPatientPhone}
                   >
                     {loading ? "Booking..." : "Book Test"}
                   </button>
                 </form>
+              </div>
+            </div>
+
+            <div className="history-section">
+              <h2>My Booking History</h2>
+              <div className="filters-row patient-history-filters">
+                <div className="form-group">
+                  <label htmlFor="patientHistoryStatus">Status</label>
+                  <select
+                    id="patientHistoryStatus"
+                    value={patientHistoryFilters.status}
+                    onChange={(e) => {
+                      setPatientHistoryFilters((previous) => ({
+                        ...previous,
+                        status: e.target.value,
+                      }));
+                      setPatientHistoryPagination((previous) => ({
+                        ...previous,
+                        page: 1,
+                      }));
+                    }}
+                  >
+                    <option value="All">All</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="historyDateFrom">From</label>
+                  <input
+                    id="historyDateFrom"
+                    type="date"
+                    value={patientHistoryFilters.dateFrom}
+                    onChange={(e) => {
+                      setPatientHistoryFilters((previous) => ({
+                        ...previous,
+                        dateFrom: e.target.value,
+                      }));
+                      setPatientHistoryPagination((previous) => ({
+                        ...previous,
+                        page: 1,
+                      }));
+                    }}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="historyDateTo">To</label>
+                  <input
+                    id="historyDateTo"
+                    type="date"
+                    value={patientHistoryFilters.dateTo}
+                    onChange={(e) => {
+                      setPatientHistoryFilters((previous) => ({
+                        ...previous,
+                        dateTo: e.target.value,
+                      }));
+                      setPatientHistoryPagination((previous) => ({
+                        ...previous,
+                        page: 1,
+                      }));
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="bookings-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Test</th>
+                      <th>Preferred Date</th>
+                      <th>Status</th>
+                      <th>Payment</th>
+                      <th>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {patientHistoryLoading ? (
+                      Array.from({ length: 3 }).map((_, index) => (
+                        <tr key={`history-skeleton-${index}`}>
+                          <td colSpan="5">
+                            <div className="table-skeleton-row" />
+                          </td>
+                        </tr>
+                      ))
+                    ) : patientBookings.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="empty-cell">
+                          No bookings found for the selected filters.
+                        </td>
+                      </tr>
+                    ) : (
+                      patientBookings.map((historyItem) => (
+                        <tr key={getEntityId(historyItem)}>
+                          <td>{historyItem.testName}</td>
+                          <td>{formatDateForUI(historyItem.preferredDate)}</td>
+                          <td>{historyItem.status}</td>
+                          <td>{historyItem.paymentStatus || "Pending"}</td>
+                          <td>{formatLkr(historyItem.amount)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="pagination-row">
+                <button
+                  onClick={() =>
+                    setPatientHistoryPagination((previous) => ({
+                      ...previous,
+                      page: Math.max(1, previous.page - 1),
+                    }))
+                  }
+                  disabled={patientHistoryPagination.page === 1}
+                  className="btn btn-secondary"
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {patientHistoryPagination.page} of{" "}
+                  {patientHistoryPagination.totalPages}
+                </span>
+                <button
+                  onClick={() =>
+                    setPatientHistoryPagination((previous) => ({
+                      ...previous,
+                      page: Math.min(previous.totalPages, previous.page + 1),
+                    }))
+                  }
+                  disabled={
+                    patientHistoryPagination.page ===
+                    patientHistoryPagination.totalPages
+                  }
+                  className="btn btn-secondary"
+                >
+                  Next
+                </button>
               </div>
             </div>
           </div>
@@ -854,27 +1119,31 @@ function App() {
             className="search-input"
           />
 
-          {loading ? (
+          {testsLoading ? (
             <p>Loading tests...</p>
           ) : (
             <div className="tests-grid">
-              {filteredTests.map((test) => (
-                <div
-                  key={test._id}
-                  className={`test-card ${
-                    selectedTest?._id === test._id ? "selected" : ""
-                  }`}
-                  onClick={() => setSelectedTest(test)}
-                >
-                  <h3>{test.name}</h3>
-                  <p className="category">{test.category}</p>
-                  <p className="description">{test.description}</p>
-                  <p className="price">{formatLkr(test.price)}</p>
-                  {selectedTest?._id === test._id && (
-                    <p className="selected-badge">✓ Selected</p>
-                  )}
-                </div>
-              ))}
+              {filteredTests.map((test) =>
+                (() => {
+                  const testId = getEntityId(test);
+                  const isSelected = getEntityId(selectedTest) === testId;
+                  return (
+                    <div
+                      key={testId}
+                      className={`test-card ${isSelected ? "selected" : ""}`}
+                      onClick={() => setSelectedTest(test)}
+                    >
+                      <h3>{test.name}</h3>
+                      <p className="category">{test.category}</p>
+                      <p className="description">{test.description}</p>
+                      <p className="price">{formatLkr(test.price)}</p>
+                      {isSelected && (
+                        <p className="selected-badge">✓ Selected</p>
+                      )}
+                    </div>
+                  );
+                })(),
+              )}
             </div>
           )}
 
@@ -1090,7 +1359,7 @@ function App() {
               </thead>
               <tbody>
                 {tests.map((test) => (
-                  <tr key={test._id}>
+                  <tr key={getEntityId(test)}>
                     <td>{test.name}</td>
                     <td>{test.category}</td>
                     <td>{formatLkr(test.price)}</td>
@@ -1103,14 +1372,14 @@ function App() {
                             category: test.category,
                             description: test.description,
                           });
-                          setEditingTestId(test._id);
+                          setEditingTestId(getEntityId(test));
                         }}
                         className="btn btn-sm btn-secondary"
                       >
                         Edit
                       </button>
                       <button
-                        onClick={() => handleDeleteTest(test._id)}
+                        onClick={() => handleDeleteTest(getEntityId(test))}
                         className="btn btn-sm table-action danger"
                       >
                         Delete
@@ -1193,31 +1462,41 @@ function App() {
                   <th>Phone</th>
                   <th>Preferred Date</th>
                   <th>Status</th>
-                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {bookings.map((b) => (
-                  <tr key={b._id}>
-                    <td>{b.patientName}</td>
-                    <td>{b.testName}</td>
-                    <td>{b.phone}</td>
-                    <td>{formatDateForUI(b.preferredDate)}</td>
-                    <td>
-                      <select
-                        value={b.status}
-                        onChange={(e) =>
-                          handleUpdateBookingStatus(b._id, e.target.value)
-                        }
-                        className="status-select"
-                      >
-                        <option>Pending</option>
-                        <option>Confirmed</option>
-                        <option>Cancelled</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                {bookingsLoading
+                  ? Array.from({ length: 4 }).map((_, index) => (
+                      <tr key={`admin-booking-skeleton-${index}`}>
+                        <td colSpan="5">
+                          <div className="table-skeleton-row" />
+                        </td>
+                      </tr>
+                    ))
+                  : bookings.map((b) => (
+                      <tr key={getEntityId(b)}>
+                        <td>{b.patientName}</td>
+                        <td>{b.testName}</td>
+                        <td>{b.phone}</td>
+                        <td>{formatDateForUI(b.preferredDate)}</td>
+                        <td>
+                          <select
+                            value={b.status}
+                            onChange={(e) =>
+                              handleUpdateBookingStatus(
+                                getEntityId(b),
+                                e.target.value,
+                              )
+                            }
+                            className="status-select"
+                          >
+                            <option>Pending</option>
+                            <option>Confirmed</option>
+                            <option>Cancelled</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
               </tbody>
             </table>
           </div>
