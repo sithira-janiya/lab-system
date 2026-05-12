@@ -534,6 +534,114 @@ app.post(
   },
 );
 
+// Get bookings for authenticated patient
+app.get("/api/patient/bookings", patientAuthMiddleware, async (req, res) => {
+  const status = String(req.query.status || "").trim();
+  const dateFrom = String(req.query.dateFrom || "").trim();
+  const dateTo = String(req.query.dateTo || "").trim();
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 5));
+
+  try {
+    if (isMongoConnected) {
+      const filter = { patientId: String(req.patientId) };
+
+      if (status && ALLOWED_BOOKING_STATUSES.includes(status)) {
+        filter.status = status;
+      }
+
+      const preferredDateRange = {};
+      if (dateFrom) {
+        const parsedFrom = new Date(dateFrom);
+        if (!Number.isNaN(parsedFrom.getTime())) {
+          parsedFrom.setHours(0, 0, 0, 0);
+          preferredDateRange.$gte = parsedFrom;
+        }
+      }
+
+      if (dateTo) {
+        const parsedTo = new Date(dateTo);
+        if (!Number.isNaN(parsedTo.getTime())) {
+          parsedTo.setHours(0, 0, 0, 0);
+          parsedTo.setDate(parsedTo.getDate() + 1);
+          preferredDateRange.$lt = parsedTo;
+        }
+      }
+
+      if (Object.keys(preferredDateRange).length > 0) {
+        filter.preferredDate = preferredDateRange;
+      }
+
+      const total = await Booking.countDocuments(filter);
+      const bookings = await Booking.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit);
+
+      return res.json({
+        success: true,
+        data: bookings,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+        },
+      });
+    }
+
+    let items = inMemoryState.bookings
+      .filter((item) => String(item.patientId) === String(req.patientId))
+      .slice()
+      .reverse();
+
+    if (status && ALLOWED_BOOKING_STATUSES.includes(status)) {
+      items = items.filter((item) => item.status === status);
+    }
+
+    if (dateFrom) {
+      const from = new Date(dateFrom);
+      if (!Number.isNaN(from.getTime())) {
+        from.setHours(0, 0, 0, 0);
+        items = items.filter((item) => {
+          const preferred = new Date(item.preferredDate);
+          return !Number.isNaN(preferred.getTime()) && preferred >= from;
+        });
+      }
+    }
+
+    if (dateTo) {
+      const to = new Date(dateTo);
+      if (!Number.isNaN(to.getTime())) {
+        to.setHours(23, 59, 59, 999);
+        items = items.filter((item) => {
+          const preferred = new Date(item.preferredDate);
+          return !Number.isNaN(preferred.getTime()) && preferred <= to;
+        });
+      }
+    }
+
+    const total = items.length;
+    const paginated = items.slice((page - 1) * limit, page * limit);
+
+    return res.json({
+      success: true,
+      data: paginated,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch patient bookings.",
+    });
+  }
+});
+
 // Get bookings (admin only, filtered by admin view)
 app.get("/api/bookings", adminAuthMiddleware, async (req, res) => {
   const status = String(req.query.status || "").trim();
@@ -684,4 +792,12 @@ const startServer = async () => {
   });
 };
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = {
+  app,
+  startServer,
+  inMemoryState,
+};
