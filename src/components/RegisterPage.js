@@ -10,6 +10,7 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
     confirmPassword: "",
     phone: "",
   });
+  const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,34 +20,44 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
       ...prev,
       [name]: value,
     }));
+
+    if (fieldErrors[name]) {
+      setFieldErrors((previous) => ({
+        ...previous,
+        [name]: "",
+      }));
+    }
   };
 
   const validateForm = () => {
+    const nextErrors = {};
+
     if (formData.name.trim().length < 2) {
-      setError("Name must contain at least 2 characters.");
-      return false;
+      nextErrors.name = "Name must contain at least 2 characters.";
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      setError("Valid email is required.");
-      return false;
+      nextErrors.email = "Valid email is required.";
     }
 
     if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return false;
+      nextErrors.password = "Password must be at least 6 characters.";
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match.");
-      return false;
+      nextErrors.confirmPassword = "Passwords do not match.";
     }
 
     const cleanPhone = formData.phone.replace(/[\s-]/g, "");
     if (!PHONE_REGEX.test(cleanPhone)) {
-      setError(
-        "Phone number must contain 10 to 12 digits (optional + prefix).",
-      );
+      nextErrors.phone =
+        "Phone number must contain 10 to 12 digits (optional + prefix).";
+    }
+
+    setFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      setError("Please fix the highlighted fields.");
       return false;
     }
 
@@ -88,6 +99,7 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
       localStorage.setItem("lab_patient_token", data.token);
       localStorage.setItem("lab_patient_id", data.patient.id);
       localStorage.setItem("lab_patient_name", data.patient.name);
+      localStorage.setItem("lab_patient_email", data.patient.email || "");
       localStorage.setItem("lab_patient_phone", data.patient.phone || "");
 
       onRegisterSuccess({
@@ -123,6 +135,9 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
                 required
                 disabled={loading}
               />
+              {fieldErrors.name && (
+                <p className="field-hint error-text">{fieldErrors.name}</p>
+              )}
             </div>
 
             <div className="form-group">
@@ -137,6 +152,9 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
                 required
                 disabled={loading}
               />
+              {fieldErrors.email && (
+                <p className="field-hint error-text">{fieldErrors.email}</p>
+              )}
             </div>
 
             <div className="form-group">
@@ -151,6 +169,9 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
                 required
                 disabled={loading}
               />
+              {fieldErrors.phone && (
+                <p className="field-hint error-text">{fieldErrors.phone}</p>
+              )}
             </div>
 
             <div className="form-group">
@@ -165,6 +186,9 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
                 required
                 disabled={loading}
               />
+              {fieldErrors.password && (
+                <p className="field-hint error-text">{fieldErrors.password}</p>
+              )}
             </div>
 
             <div className="form-group">
@@ -179,6 +203,11 @@ export default function RegisterPage({ onRegisterSuccess, onSwitchToLogin }) {
                 required
                 disabled={loading}
               />
+              {fieldErrors.confirmPassword && (
+                <p className="field-hint error-text">
+                  {fieldErrors.confirmPassword}
+                </p>
+              )}
             </div>
 
             <button
