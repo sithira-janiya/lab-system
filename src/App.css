@@ -523,6 +523,15 @@ td {
   box-shadow: 0 0 0 3px rgba(15, 143, 115, 0.1);
 }
 
+.field-hint {
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+}
+
+.error-text {
+  color: var(--danger);
+}
+
 .error-message {
   background-color: #fef2f2;
   color: var(--danger);
@@ -765,6 +774,54 @@ td {
 .bookings-table {
   overflow-x: auto;
   margin: 1rem 0;
+}
+
+.tests-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.8rem;
+}
+
+.skeleton-card {
+  height: 150px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #e8f0ed 0%, #f3f8f6 50%, #e8f0ed 100%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.2s linear infinite;
+}
+
+.table-skeleton-row {
+  height: 16px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e8f0ed 0%, #f3f8f6 50%, #e8f0ed 100%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.2s linear infinite;
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.history-section {
+  margin-top: 1.5rem;
+  background: white;
+  border-radius: 12px;
+  padding: 1.2rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.history-section h2 {
+  margin-top: 0;
+  color: var(--accent);
+}
+
+.patient-history-filters {
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
 }
 
 .tests-table table,
